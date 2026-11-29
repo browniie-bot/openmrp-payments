@@ -9,9 +9,9 @@ import (
 	apierror "github.com/open-mrp/api/shared/errors"
 	"github.com/open-mrp/api/shared/tracing"
 
-	gostripe "github.com/stripe/stripe-go/v84"
-	"github.com/stripe/stripe-go/v84/checkout/session"
-	"github.com/stripe/stripe-go/v84/customer"
+	gostripe "github.com/stripe/stripe-go/v87"
+	"github.com/stripe/stripe-go/v87/checkout/session"
+	"github.com/stripe/stripe-go/v87/customer"
 )
 
 var checkoutClientTracer = tracing.GetTracer("core-service.stripe_checkout_client")
@@ -55,9 +55,9 @@ func (c *checkoutClientImpl) CreateOneTimeCheckoutSession(ctx context.Context, p
 	}
 
 	sessParams := &gostripe.CheckoutSessionParams{
-		Mode:               gostripe.String(string(gostripe.CheckoutSessionModePayment)),
-		LineItems:          lineItems,
-		PaymentMethodTypes: gostripe.StringSlice([]string{"card"}),
+		Mode:                      gostripe.String(string(gostripe.CheckoutSessionModePayment)),
+		LineItems:                 lineItems,
+		AllowedPaymentMethodTypes: gostripe.StringSlice([]string{"card"}),
 	}
 
 	// Bill the session to an existing Stripe customer when we have one (and only
@@ -135,12 +135,12 @@ func (c *checkoutClientImpl) CreateEmbeddedCheckoutSession(ctx context.Context, 
 	}
 
 	sessParams := &gostripe.CheckoutSessionParams{
-		UIMode:             gostripe.String("custom"),
-		Customer:           gostripe.String(params.StripeCustomerID),
-		Mode:               gostripe.String(string(gostripe.CheckoutSessionModePayment)),
-		PaymentMethodTypes: gostripe.StringSlice([]string{"card"}),
-		LineItems:          []*gostripe.CheckoutSessionLineItemParams{lineItem},
-		ReturnURL:          gostripe.String(params.ReturnURL),
+		UIMode:                    gostripe.String(string(gostripe.CheckoutSessionUIModeElements)),
+		Customer:                  gostripe.String(params.StripeCustomerID),
+		Mode:                      gostripe.String(string(gostripe.CheckoutSessionModePayment)),
+		AllowedPaymentMethodTypes: gostripe.StringSlice([]string{"card"}),
+		LineItems:                 []*gostripe.CheckoutSessionLineItemParams{lineItem},
+		ReturnURL:                 gostripe.String(params.ReturnURL),
 		SavedPaymentMethodOptions: &gostripe.CheckoutSessionSavedPaymentMethodOptionsParams{
 			PaymentMethodSave: gostripe.String("enabled"),
 		},
@@ -290,7 +290,7 @@ func (c *checkoutClientImpl) ListPayoutPaymentIntentIDs(ctx context.Context, pay
 	seen := make(map[string]struct{})
 	ids := make([]string, 0, 8)
 
-	for bt, err := range sc.V1BalanceTransactions.List(ctx, params) {
+	for bt, err := range sc.V1BalanceTransactions.List(ctx, params).All(ctx) {
 		if err != nil {
 			span.RecordError(err)
 			return nil, apierror.NewInternalError(err, fmt.Sprintf("Failed to list payout balance transactions: %v", err))
