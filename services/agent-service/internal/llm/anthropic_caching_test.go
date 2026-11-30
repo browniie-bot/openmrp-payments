@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 )
 
 // ToolChoiceNone disables tool calls but keeps the definitions the history's tool_use blocks need.
@@ -67,7 +67,7 @@ func TestBuildParams_CacheBreakpoints(t *testing.T) {
 	if params.System[0].CacheControl.Type == "" {
 		t.Error("system prompt should carry a breakpoint")
 	}
-	last := params.Messages[len(params.Messages)-1].Content
+	last := params.Messages[len(params.Messages)-1].OfUser.Content
 	if cc := last[len(last)-1].GetCacheControl(); cc == nil || cc.Type == "" {
 		t.Error("newest message should carry a breakpoint")
 	}

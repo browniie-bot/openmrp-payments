@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
 // defaultAnthropicBaseURL is OpenRouter's Anthropic-compatible API root; the SDK appends /v1/messages.
@@ -135,7 +135,12 @@ func applyCacheBreakpoints(params *anthropic.MessageNewParams) {
 		params.System[n-1].CacheControl = anthropic.NewCacheControlEphemeralParam()
 	}
 	if n := len(params.Messages); n > 0 {
-		content := params.Messages[n-1].Content
+		var content []anthropic.ContentBlockParamUnion
+		if m := params.Messages[n-1]; m.OfUser != nil {
+			content = m.OfUser.Content
+		} else if m.OfAssistant != nil {
+			content = m.OfAssistant.Content
+		}
 		if m := len(content); m > 0 {
 			if cc := content[m-1].GetCacheControl(); cc != nil {
 				*cc = anthropic.NewCacheControlEphemeralParam()

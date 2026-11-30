@@ -6,38 +6,48 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 )
 
 // assertValidAnthropicTranscript converts messages exactly as a request would and checks the invariants the
 // Messages API enforces: roles alternate starting with user, tool_result blocks lead their user turn and answer
 // a tool_use in the assistant turn right before it, and every tool_use except the newest is answered.
+func anthropicBlocks(m anthropic.MessageParam) []anthropic.ContentBlockParamUnion {
+	if m.OfUser != nil {
+		return m.OfUser.Content
+	}
+	if m.OfAssistant != nil {
+		return m.OfAssistant.Content
+	}
+	return nil
+}
+
 func assertValidAnthropicTranscript(t *testing.T, messages []Message) {
 	t.Helper()
 	params := convertMessagesToAnthropic(messages)
 	if len(params) == 0 {
 		t.Fatal("transcript converted to no messages")
 	}
-	if params[0].Role != anthropic.MessageParamRoleUser {
-		t.Errorf("first message role = %s, want user", params[0].Role)
+	if *params[0].GetRole() != "user" {
+		t.Errorf("first message role = %s, want user", *params[0].GetRole())
 	}
 	for i, p := range params {
-		if i > 0 && p.Role == params[i-1].Role {
-			t.Errorf("messages %d and %d are both %s; roles must alternate", i-1, i, p.Role)
+		if i > 0 && *p.GetRole() == *params[i-1].GetRole() {
+			t.Errorf("messages %d and %d are both %s; roles must alternate", i-1, i, *p.GetRole())
 		}
-		if p.Role != anthropic.MessageParamRoleUser {
+		if *p.GetRole() != "user" {
 			continue
 		}
 		asked := map[string]bool{}
 		if i > 0 {
-			for _, b := range params[i-1].Content {
+			for _, b := range anthropicBlocks(params[i-1]) {
 				if b.OfToolUse != nil {
 					asked[b.OfToolUse.ID] = true
 				}
 			}
 		}
 		seenOther := false
-		for _, b := range p.Content {
+		for _, b := range anthropicBlocks(p) {
 			if b.OfToolResult == nil {
 				seenOther = true
 				continue
